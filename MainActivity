@@ -1,0 +1,75 @@
+package com.example.samplelist;
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import java.util.ArrayList;
+
+public class MainActivity extends AppCompatActivity {
+
+    private ArrayList<String> items;
+    private ArrayAdapter<String> itemsAdapter;
+    private ListView listView;
+    private EditText input;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        listView = findViewById(R.id.listView);
+        Button button = findViewById(R.id.addButton);
+        input = findViewById(R.id.itemEditText);
+
+        items = new ArrayList<>();
+        // ArrayAdapter connects the ArrayList to the UI ListView
+        itemsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, items);
+        listView.setAdapter(itemsAdapter);
+
+        // Add Item Logic
+        button.setOnClickListener(v -> addItem());
+
+        // Edit Item Logic (Short Click)
+        listView.setOnItemClickListener((parent, view, position, id) -> showEditDialog(position));
+
+        // Delete Item Logic (Long Click)
+        listView.setOnItemLongClickListener((parent, view, position, id) -> {
+            items.remove(position);
+            itemsAdapter.notifyDataSetChanged();
+            return true;
+        });
+    }
+
+    private void addItem() {
+        String itemText = input.getText().toString();
+        if (!itemText.isEmpty()) {
+            itemsAdapter.add(itemText);
+            input.setText("");
+        } else {
+            Toast.makeText(getApplicationContext(), "Please enter text", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showEditDialog(final int position) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Edit Item");
+
+        final EditText editInput = new EditText(this);
+        editInput.setText(items.get(position));
+        builder.setView(editInput);
+
+        builder.setPositiveButton("Save", (dialog, witch) -> {
+            items.set(position, editInput.getText().toString());
+            itemsAdapter.notifyDataSetChanged();
+        });
+        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
+
+        builder.show();
+    }
+}
