@@ -1,5 +1,6 @@
 package com.example.samplelist;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -17,6 +18,8 @@ public class MainActivity extends AppCompatActivity {
     private ArrayAdapter<String> itemsAdapter;
     private ListView listView;
     private EditText input;
+    private ArrayList<String> listData;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,7 +39,12 @@ public class MainActivity extends AppCompatActivity {
         button.setOnClickListener(v -> addItem());
 
         // Edit Item Logic (Short Click)
-        listView.setOnItemClickListener((parent, view, position, id) -> showEditDialog(position));
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            Intent intent = new Intent(MainActivity.this, EditActivity.class);
+            // You can pass the current title to the next screen
+            intent.putExtra("CURRENT_TITLE", listData.get(position));
+            startActivity(intent);
+        });
 
         // Delete Item Logic (Long Click)
         listView.setOnItemLongClickListener((parent, view, position, id) -> {
