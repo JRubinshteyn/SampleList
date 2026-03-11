@@ -1,0 +1,12 @@
+package com.example.samplelist;
+
+public class Item {
+    public String name;
+    public boolean isRecurring;
+    public boolean isChecked = false;
+
+    public Item(String name, boolean isRecurring) {
+        this.name = name;
+        this.isRecurring = isRecurring;
+    }
+}
