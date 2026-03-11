@@ -1,0 +1,31 @@
+package com.example.samplelist;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.google.firebase.crashlytics.buildtools.reloc.com.google.common.reflect.TypeToken;
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+
+public class DataRepository {
+    public static ArrayList<Category> masterData = new ArrayList<>();
+    private static final String PREFS_NAME = "ShoppingPrefs";
+    private static final String DATA_KEY = "MasterDataList";
+
+    public static void save(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String json = new Gson().toJson(masterData);
+        prefs.edit().putString(DATA_KEY, json).apply();
+    }
+
+    public static void load(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String json = prefs.getString(DATA_KEY, null);
+        if (json != null) {
+            Type type = new TypeToken<ArrayList<Category>>() {}.getType();
+            masterData = new Gson().fromJson(json, type);
+        }
+    }
+}
