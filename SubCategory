@@ -1,0 +1,9 @@
+package com.example.samplelist;
+import java.util.ArrayList;
+
+public class SubCategory {
+    public String name;
+    public ArrayList<Item> items = new ArrayList<>();
+    public SubCategory(String name) { this.name = name; }
+    @Override public String toString() { return name; }
+}
