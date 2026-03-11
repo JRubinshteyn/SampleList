@@ -1,83 +1,122 @@
 package com.example.samplelist;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Paint;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.ListView;
-import android.widget.Toast;
+import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
 
 public class MainActivity extends AppCompatActivity {
-
-    private ArrayList<String> items;
-    private ArrayAdapter<String> itemsAdapter;
-    private ListView listView;
-    private EditText input;
-    private ArrayList<String> listData;
-
+    private ExpandableListAdapter listAdapter;
+    private ExpandableListView elv;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        listView = findViewById(R.id.listView);
-        Button button = findViewById(R.id.addButton);
-        input = findViewById(R.id.itemEditText);
+        DataRepository.load(this);
+        if (DataRepository.masterData.isEmpty()) setupDefaultData();
 
-        items = new ArrayList<>();
-        // ArrayAdapter connects the ArrayList to the UI ListView
-        itemsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, items);
-        listView.setAdapter(itemsAdapter);
+        elv = findViewById(R.id.expListView);
+        TextView emptyView = findViewById(R.id.emptyView);
+        elv.setEmptyView(emptyView);
 
-        // Add Item Logic
-        button.setOnClickListener(v -> addItem());
+        listAdapter = new ExpandableListAdapter(this, DataRepository.masterData);
+        elv.setAdapter(listAdapter);
 
-        // Edit Item Logic (Short Click)
-        listView.setOnItemClickListener((parent, view, position, id) -> {
-            Intent intent = new Intent(MainActivity.this, EditActivity.class);
-            // You can pass the current title to the next screen
-            intent.putExtra("CURRENT_TITLE", listData.get(position));
-            startActivity(intent);
+        setupInputs();
+        setupFridayAlarm();
+        checkPermissions();
+
+        // THE ERASER (Long click to delete)
+        elv.setOnItemLongClickListener((parent, view, position, id) -> {
+            long packedPos = elv.getExpandableListPosition(position);
+            int group = ExpandableListView.getPackedPositionGroup(packedPos);
+            int child = ExpandableListView.getPackedPositionChild(packedPos);
+
+            if (child != -1) {
+                new AlertDialog.Builder(this).setTitle("Delete Item?")
+                        .setPositiveButton("Yes", (d, w) -> {
+                            DataRepository.masterData.get(group).subCategories.get(child).items.clear();
+                            DataRepository.save(this);
+                            listAdapter.notifyDataSetChanged();
+                        }).show();
+                return true;
+            }
+            return false;
         });
 
-        // Delete Item Logic (Long Click)
-        listView.setOnItemLongClickListener((parent, view, position, id) -> {
-            items.remove(position);
-            itemsAdapter.notifyDataSetChanged();
+        // TAP TO CHECK
+        elv.setOnChildClickListener((p, v, g, c, id) -> {
+            SubCategory sub = DataRepository.masterData.get(g).subCategories.get(c);
+            // This is simplified for logic; in a production app you'd need a separate item activity
+            Toast.makeText(this, "Opening details for " + sub.name, Toast.LENGTH_SHORT).show();
             return true;
         });
     }
 
-    private void addItem() {
-        String itemText = input.getText().toString();
-        if (!itemText.isEmpty()) {
-            itemsAdapter.add(itemText);
-            input.setText("");
-        } else {
-            Toast.makeText(getApplicationContext(), "Please enter text", Toast.LENGTH_SHORT).show();
+    private void setupInputs() {
+        Spinner catSpinner = findViewById(R.id.catSpinner);
+        Spinner subSpinner = findViewById(R.id.subCatSpinner);
+        Button addBtn = findViewById(R.id.addBtn);
+        EditText input = findViewById(R.id.itemInput);
+        CheckBox recCheck = findViewById(R.id.recurringCheck);
+
+        ArrayAdapter<Category> catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, DataRepository.masterData);
+        catSpinner.setAdapter(catAdapter);
+
+        catSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
+                ArrayAdapter<SubCategory> subAdapter = new ArrayAdapter<>(MainActivity.this,
+                        android.R.layout.simple_spinner_item, DataRepository.masterData.get(pos).subCategories);
+                subSpinner.setAdapter(subAdapter);
+            }
+            @Override public void onNothingSelected(AdapterView<?> p) {}
+        });
+
+        addBtn.setOnClickListener(v -> {
+            String name = input.getText().toString();
+            SubCategory sub = (SubCategory) subSpinner.getSelectedItem();
+            if (!name.isEmpty() && sub != null) {
+                sub.items.add(new Item(name, recCheck.isChecked()));
+                Collections.sort(sub.items, (a, b) -> Boolean.compare(b.isRecurring, a.isRecurring));
+                DataRepository.save(this);
+                listAdapter.notifyDataSetChanged();
+                input.setText("");
+            }
+        });
+    }
+
+    private void setupFridayAlarm() {
+        Intent intent = new Intent(this, AlarmReceiver.class);
+        PendingIntent pi = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        Calendar cal = Calendar.getInstance();
+        cal.set(Calendar.DAY_OF_WEEK, Calendar.FRIDAY);
+        cal.set(Calendar.HOUR_OF_DAY, 9);
+        if (cal.getTimeInMillis() < System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 7);
+        am.setRepeating(AlarmManager.RTC_WAKEUP, cal.getTimeInMillis(), AlarmManager.INTERVAL_DAY * 7, pi);
+    }
+
+    private void checkPermissions() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
     }
 
-    private void showEditDialog(final int position) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Edit Item");
-
-        final EditText editInput = new EditText(this);
-        editInput.setText(items.get(position));
-        builder.setView(editInput);
-
-        builder.setPositiveButton("Save", (dialog, witch) -> {
-            items.set(position, editInput.getText().toString());
-            itemsAdapter.notifyDataSetChanged();
-        });
-        builder.setNegativeButton("Cancel", (dialog, which) -> dialog.cancel());
-
-        builder.show();
+    private void setupDefaultData() {
+        Category g = new Category("Groceries");
+        g.subCategories.add(new SubCategory("Dairy"));
+        DataRepository.masterData.add(g);
+        DataRepository.save(this);
     }
 }
