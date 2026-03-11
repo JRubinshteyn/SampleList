@@ -1,0 +1,72 @@
+package com.example.samplelist;
+
+import android.content.Context;
+import android.graphics.Paint;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseExpandableListAdapter;
+import android.widget.CheckBox;
+import android.widget.TextView;
+import java.util.ArrayList;
+
+public class ExpandableListAdapter extends BaseExpandableListAdapter {
+    private Context context;
+    private ArrayList<Category> categories;
+
+    public ExpandableListAdapter(Context context, ArrayList<Category> categories) {
+        this.context = context;
+        this.categories = categories;
+    }
+
+    @Override
+    public int getGroupCount() { return categories.size(); }
+    @Override
+    public int getChildrenCount(int groupPosition) { return categories.get(groupPosition).subCategories.size(); }
+    @Override
+    public Object getGroup(int groupPosition) { return categories.get(groupPosition); }
+    @Override
+    public Object getChild(int groupPosition, int childPosition) { return categories.get(groupPosition).subCategories.get(childPosition); }
+    @Override
+    public long getGroupId(int groupPosition) { return groupPosition; }
+    @Override
+    public long getChildId(int groupPosition, int childPosition) { return childPosition; }
+    @Override
+    public boolean hasStableIds() { return true; }
+
+    @Override
+    public View getGroupView(int groupPosition, boolean isExpanded, View convertView, ViewGroup parent) {
+        if (convertView == null) {
+            convertView = LayoutInflater.from(context).inflate(android.R.layout.simple_expandable_list_item_1, parent, false);
+        }
+        TextView tv = convertView.findViewById(android.R.id.text1);
+        tv.setText(categories.get(groupPosition).name);
+        return convertView;
+    }
+
+    @Override
+    public View getChildView(int groupPosition, int childPosition, boolean isLastChild, View convertView, ViewGroup parent) {
+        if (convertView == null) {
+            convertView = LayoutInflater.from(context).inflate(R.layout.list_item_child, parent, false);
+        }
+
+        TextView tv = convertView.findViewById(R.id.itemText);
+        CheckBox cb = convertView.findViewById(R.id.itemCheckBox);
+        SubCategory sub = (SubCategory) getChild(groupPosition, childPosition);
+
+        // Check the first item in the subcategory list for its state (simplified for this example)
+        // In a full version, you'd likely map child clicks to specific items inside the subcategory
+        tv.setText(sub.name);
+
+        // Example of applying the recurring/checked logic to the subcategory title visually
+        boolean isAnyRecurring = false;
+        for(Item i : sub.items) if(i.isRecurring) isAnyRecurring = true;
+
+        tv.setText(isAnyRecurring ? "🔄 " + sub.name : sub.name);
+
+        return convertView;
+    }
+
+    @Override
+    public boolean isChildSelectable(int groupPosition, int childPosition) { return true; }
+}
