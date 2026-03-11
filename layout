@@ -5,23 +5,51 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <EditText
-        android:id="@+id/itemEditText"
+    <SearchView
+        android:id="@+id/searchView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:autofillHints=""
-        android:hint="Enter list item..."
-        android:inputType="text" />
+        android:queryHint="Search items..."
+        android:iconifiedByDefault="false" />
+
+    <EditText
+        android:id="@+id/itemInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="New Item Name" />
+
+    <Spinner android:id="@+id/catSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <Spinner android:id="@+id/subCatSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+    <CheckBox
+        android:id="@+id/recurringCheck"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Recurring (Weekly Reset)" />
 
     <Button
-        android:id="@+id/addButton"
+        android:id="@+id/addBtn"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Add to List" />
 
-    <ListView
-        android:id="@+id/listView"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1">
+
+        <ExpandableListView
+            android:id="@+id/expListView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/emptyView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="No lists found.\nAdd a category to begin!"
+            android:gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
