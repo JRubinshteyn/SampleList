@@ -1,0 +1,46 @@
+package com.example.samplelist;
+
+import android.app.*;
+import android.content.*;
+import androidx.core.app.NotificationCompat;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+public class AlarmReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        DataRepository.load(context); // Load data from disk
+
+        // Reset recurring items
+        for (Category cat : DataRepository.masterData) {
+            for (SubCategory sub : cat.subCategories) {
+                for (Item item : sub.items) {
+                    if (item.isRecurring) item.isChecked = false;
+                }
+            }
+        }
+        DataRepository.save(context); // Save the fresh unchecked state
+
+        // Build Notification with Day of the Week
+        String day = new SimpleDateFormat("EEEE", Locale.getDefault()).format(new Date());
+        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        String channelId = "shopping_reminders";
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(new NotificationChannel(channelId, "Reminders", NotificationManager.IMPORTANCE_HIGH));
+        }
+
+        Intent mainIntent = new Intent(context, MainActivity.class);
+        PendingIntent pIntent = PendingIntent.getActivity(context, 0, mainIntent, PendingIntent.FLAG_IMMUTABLE);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(android.R.drawable.ic_menu_agenda)
+                .setContentTitle("Shopping Reminder")
+                .setContentText("Happy " + day + "! Remember to check if you need to buy anything!")
+                .addAction(android.R.drawable.ic_menu_view, "View List", pIntent)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH);
+
+        manager.notify(1, builder.build());
+    }
+}
