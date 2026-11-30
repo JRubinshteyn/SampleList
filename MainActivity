@@ -4,18 +4,25 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Paint;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
 import android.widget.*;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 
 public class MainActivity extends AppCompatActivity {
     private ExpandableListAdapter listAdapter;
     private ExpandableListView elv;
+    private Spinner catSpinner, subSpinner;
+    private ArrayAdapter<Category> catAdapter;
+    private ArrayAdapter<SubCategory> subAdapter;
+    private ArrayList<SubCategory> currentSubCategories = new ArrayList<>();
+    private TextView emptyView;
+    private boolean isSearching = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,74 +33,279 @@ public class MainActivity extends AppCompatActivity {
         if (DataRepository.masterData.isEmpty()) setupDefaultData();
 
         elv = findViewById(R.id.expListView);
-        TextView emptyView = findViewById(R.id.emptyView);
+        emptyView = findViewById(R.id.emptyView);
         elv.setEmptyView(emptyView);
 
-        listAdapter = new ExpandableListAdapter(this, DataRepository.masterData);
+        if (!DataRepository.masterData.isEmpty()) {
+            currentSubCategories.addAll(DataRepository.masterData.get(0).subCategories);
+        }
+        listAdapter = new ExpandableListAdapter(this, currentSubCategories);
         elv.setAdapter(listAdapter);
 
         setupInputs();
+        setupSearch();
         setupFridayAlarm();
         checkPermissions();
+        updateEmptyText();
 
-        // THE ERASER (Long click to delete)
+        // DELETE LOGIC
         elv.setOnItemLongClickListener((parent, view, position, id) -> {
-            long packedPos = elv.getExpandableListPosition(position);
-            int group = ExpandableListView.getPackedPositionGroup(packedPos);
-            int child = ExpandableListView.getPackedPositionChild(packedPos);
-
-            if (child != -1) {
-                new AlertDialog.Builder(this).setTitle("Delete Item?")
-                        .setPositiveButton("Yes", (d, w) -> {
-                            DataRepository.masterData.get(group).subCategories.get(child).items.clear();
-                            DataRepository.save(this);
-                            listAdapter.notifyDataSetChanged();
-                        }).show();
+            if (isSearching) {
+                Toast.makeText(this, "Deletions disabled during search", Toast.LENGTH_SHORT).show();
                 return true;
             }
-            return false;
-        });
+            long packedPos = elv.getExpandableListPosition(position);
+            int groupType = ExpandableListView.getPackedPositionType(packedPos);
+            int groupPos = ExpandableListView.getPackedPositionGroup(packedPos);
+            int childPos = ExpandableListView.getPackedPositionChild(packedPos);
 
-        // TAP TO CHECK
-        elv.setOnChildClickListener((p, v, g, c, id) -> {
-            SubCategory sub = DataRepository.masterData.get(g).subCategories.get(c);
-            // This is simplified for logic; in a production app you'd need a separate item activity
-            Toast.makeText(this, "Opening details for " + sub.name, Toast.LENGTH_SHORT).show();
+            if (groupType == ExpandableListView.PACKED_POSITION_TYPE_CHILD) {
+                new AlertDialog.Builder(this).setTitle("Delete Item?")
+                        .setMessage("Do you want to remove this item?")
+                        .setPositiveButton("Yes", (d, w) -> {
+                            currentSubCategories.get(groupPos).items.remove(childPos);
+                            refreshUI();
+                        }).setNegativeButton("No", null).show();
+            } else if (groupType == ExpandableListView.PACKED_POSITION_TYPE_GROUP) {
+                new AlertDialog.Builder(this).setTitle("Delete Sub-Category?")
+                        .setMessage("Do you want to remove this sub-category and all its items?")
+                        .setPositiveButton("Yes", (d, w) -> {
+                            Category selectedCat = (Category) catSpinner.getSelectedItem();
+                            if (selectedCat != null) {
+                                selectedCat.subCategories.remove(groupPos);
+                                refreshUI();
+                            }
+                        }).setNegativeButton("No", null).show();
+            }
             return true;
         });
     }
 
+    private void setupSearch() {
+        SearchView searchView = findViewById(R.id.searchView);
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String query) {
+                performSearch(query);
+                return true;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String newText) {
+                performSearch(newText);
+                return true;
+            }
+        });
+
+        searchView.setOnCloseListener(() -> {
+            isSearching = false;
+            refreshUI();
+            return false;
+        });
+    }
+
+    private void performSearch(String query) {
+        if (query.trim().isEmpty()) {
+            isSearching = false;
+            refreshUI();
+            return;
+        }
+
+        isSearching = true;
+        ArrayList<SubCategory> searchResults = new ArrayList<>();
+        
+        for (Category cat : DataRepository.masterData) {
+            for (SubCategory sub : cat.subCategories) {
+                SubCategory filteredSub = null;
+                for (Item item : sub.items) {
+                    if (item.name.toLowerCase().contains(query.toLowerCase())) {
+                        if (filteredSub == null) {
+                            filteredSub = new SubCategory(sub.name + " [" + cat.name + "]");
+                        }
+                        filteredSub.items.add(item);
+                    }
+                }
+                if (filteredSub != null) {
+                    searchResults.add(filteredSub);
+                }
+            }
+        }
+
+        currentSubCategories.clear();
+        currentSubCategories.addAll(searchResults);
+        listAdapter.notifyDataSetChanged();
+        
+        if (searchResults.isEmpty()) {
+            emptyView.setText("No matches found for \"" + query + "\"");
+        }
+
+        for (int i = 0; i < searchResults.size(); i++) {
+            elv.expandGroup(i);
+        }
+    }
+
     private void setupInputs() {
-        Spinner catSpinner = findViewById(R.id.catSpinner);
-        Spinner subSpinner = findViewById(R.id.subCatSpinner);
+        catSpinner = findViewById(R.id.catSpinner);
+        subSpinner = findViewById(R.id.subCatSpinner);
         Button addBtn = findViewById(R.id.addBtn);
+        Button addCatBtn = findViewById(R.id.addCatBtn);
+        Button addSubCatBtn = findViewById(R.id.addSubCatBtn);
         EditText input = findViewById(R.id.itemInput);
         CheckBox recCheck = findViewById(R.id.recurringCheck);
 
-        ArrayAdapter<Category> catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, DataRepository.masterData);
+        catAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, DataRepository.masterData);
+        catAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         catSpinner.setAdapter(catAdapter);
 
         catSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                ArrayAdapter<SubCategory> subAdapter = new ArrayAdapter<>(MainActivity.this,
-                        android.R.layout.simple_spinner_item, DataRepository.masterData.get(pos).subCategories);
-                subSpinner.setAdapter(subAdapter);
+                if (!isSearching) {
+                    updateSubSpinner(pos);
+                    updateListView(pos);
+                    updateEmptyText();
+                }
             }
             @Override public void onNothingSelected(AdapterView<?> p) {}
         });
 
+        catSpinner.setOnLongClickListener(v -> {
+            Category selectedCat = (Category) catSpinner.getSelectedItem();
+            if (selectedCat != null) {
+                new AlertDialog.Builder(this).setTitle("Delete Category?")
+                        .setMessage("Delete '" + selectedCat.name + "' and its contents?")
+                        .setPositiveButton("Delete", (d, w) -> {
+                            DataRepository.masterData.remove(selectedCat);
+                            refreshUI();
+                        }).setNegativeButton("Cancel", null).show();
+            }
+            return true;
+        });
+
+        addCatBtn.setOnClickListener(v -> {
+            EditText et = new EditText(this);
+            et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            new AlertDialog.Builder(this).setTitle("New Category").setView(et)
+                    .setPositiveButton("Add", (d, w) -> {
+                        String name = et.getText().toString().trim();
+                        if (!name.isEmpty()) {
+                            DataRepository.masterData.add(new Category(name));
+                            refreshUI();
+                        }
+                    }).setNegativeButton("Cancel", null).show();
+        });
+
+        addSubCatBtn.setOnClickListener(v -> {
+            Category selectedCat = (Category) catSpinner.getSelectedItem();
+            if (selectedCat == null) return;
+            EditText et = new EditText(this);
+            et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            new AlertDialog.Builder(this).setTitle("New Sub-Category for " + selectedCat.name).setView(et)
+                    .setPositiveButton("Add", (d, w) -> {
+                        String name = et.getText().toString().trim();
+                        if (!name.isEmpty()) {
+                            selectedCat.subCategories.add(new SubCategory(name));
+                            refreshUI();
+                        }
+                    }).setNegativeButton("Cancel", null).show();
+        });
+
         addBtn.setOnClickListener(v -> {
-            String name = input.getText().toString();
+            String name = input.getText().toString().trim();
             SubCategory sub = (SubCategory) subSpinner.getSelectedItem();
             if (!name.isEmpty() && sub != null) {
                 sub.items.add(new Item(name, recCheck.isChecked()));
                 Collections.sort(sub.items, (a, b) -> Boolean.compare(b.isRecurring, a.isRecurring));
-                DataRepository.save(this);
-                listAdapter.notifyDataSetChanged();
+                refreshUI();
                 input.setText("");
+                if (!isSearching) {
+                    int catPos = catSpinner.getSelectedItemPosition();
+                    int subPos = DataRepository.masterData.get(catPos).subCategories.indexOf(sub);
+                    if (subPos != -1) elv.expandGroup(subPos);
+                }
             }
         });
+    }
+
+    private void updateSubSpinner(int catPos) {
+        if (catPos >= 0 && catPos < DataRepository.masterData.size()) {
+            subAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, DataRepository.masterData.get(catPos).subCategories);
+            subAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            subSpinner.setAdapter(subAdapter);
+        } else {
+            subSpinner.setAdapter(null);
+        }
+    }
+
+    private void updateListView(int catPos) {
+        currentSubCategories.clear();
+        if (catPos >= 0 && catPos < DataRepository.masterData.size()) {
+            currentSubCategories.addAll(DataRepository.masterData.get(catPos).subCategories);
+        }
+        listAdapter.notifyDataSetChanged();
+    }
+
+    private void refreshUI() {
+        DataRepository.save(this);
+        if (isSearching) return;
+
+        int currentCatPos = catSpinner.getSelectedItemPosition();
+        int currentSubPos = subSpinner.getSelectedItemPosition();
+        
+        catAdapter.notifyDataSetChanged();
+        
+        if (DataRepository.masterData.isEmpty()) {
+            currentSubCategories.clear();
+            listAdapter.notifyDataSetChanged();
+            subSpinner.setAdapter(null);
+        } else {
+            if (currentCatPos >= DataRepository.masterData.size()) {
+                currentCatPos = DataRepository.masterData.size() - 1;
+            }
+            if (currentCatPos < 0) currentCatPos = 0;
+            
+            catSpinner.setSelection(currentCatPos);
+            updateListView(currentCatPos);
+            updateSubSpinner(currentCatPos);
+            
+            if (currentSubPos != AdapterView.INVALID_POSITION && currentSubPos < subSpinner.getCount()) {
+                subSpinner.setSelection(currentSubPos);
+            }
+        }
+        updateEmptyText();
+    }
+
+    private void updateEmptyText() {
+        if (isSearching) return;
+        
+        if (DataRepository.masterData.isEmpty()) {
+            emptyView.setText("No Categories found.\nAdd a Category to begin!");
+            return;
+        }
+        
+        int pos = catSpinner.getSelectedItemPosition();
+        if (pos < 0 || pos >= DataRepository.masterData.size()) {
+            emptyView.setText("Select a Category to begin!");
+            return;
+        }
+        
+        Category currentCat = DataRepository.masterData.get(pos);
+        if (currentCat == null || currentCat.subCategories.isEmpty()) {
+            emptyView.setText("No Sub-Categories in this Category.\nAdd a Sub-Cat to continue!");
+            return;
+        }
+
+        boolean hasItems = false;
+        for (SubCategory sub : currentCat.subCategories) {
+            if (!sub.items.isEmpty()) {
+                hasItems = true;
+                break;
+            }
+        }
+        
+        if (!hasItems) {
+            emptyView.setText("This list is empty.\nAdd an Item to the selected Sub-Cat!");
+        }
     }
 
     private void setupFridayAlarm() {
