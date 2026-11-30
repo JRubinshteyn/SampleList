@@ -8,25 +8,27 @@ import android.view.ViewGroup;
 import android.widget.BaseExpandableListAdapter;
 import android.widget.CheckBox;
 import android.widget.TextView;
+import androidx.appcompat.app.AlertDialog;
 import java.util.ArrayList;
+import java.util.Collections;
 
 public class ExpandableListAdapter extends BaseExpandableListAdapter {
     private Context context;
-    private ArrayList<Category> categories;
+    private ArrayList<SubCategory> subCategories;
 
-    public ExpandableListAdapter(Context context, ArrayList<Category> categories) {
+    public ExpandableListAdapter(Context context, ArrayList<SubCategory> subCategories) {
         this.context = context;
-        this.categories = categories;
+        this.subCategories = subCategories;
     }
 
     @Override
-    public int getGroupCount() { return categories.size(); }
+    public int getGroupCount() { return subCategories != null ? subCategories.size() : 0; }
     @Override
-    public int getChildrenCount(int groupPosition) { return categories.get(groupPosition).subCategories.size(); }
+    public int getChildrenCount(int groupPosition) { return subCategories.get(groupPosition).items.size(); }
     @Override
-    public Object getGroup(int groupPosition) { return categories.get(groupPosition); }
+    public Object getGroup(int groupPosition) { return subCategories.get(groupPosition); }
     @Override
-    public Object getChild(int groupPosition, int childPosition) { return categories.get(groupPosition).subCategories.get(childPosition); }
+    public Object getChild(int groupPosition, int childPosition) { return subCategories.get(groupPosition).items.get(childPosition); }
     @Override
     public long getGroupId(int groupPosition) { return groupPosition; }
     @Override
@@ -40,7 +42,8 @@ public class ExpandableListAdapter extends BaseExpandableListAdapter {
             convertView = LayoutInflater.from(context).inflate(android.R.layout.simple_expandable_list_item_1, parent, false);
         }
         TextView tv = convertView.findViewById(android.R.id.text1);
-        tv.setText(categories.get(groupPosition).name);
+        SubCategory sub = subCategories.get(groupPosition);
+        tv.setText(sub.name + " (" + sub.items.size() + ")");
         return convertView;
     }
 
@@ -52,19 +55,56 @@ public class ExpandableListAdapter extends BaseExpandableListAdapter {
 
         TextView tv = convertView.findViewById(R.id.itemText);
         CheckBox cb = convertView.findViewById(R.id.itemCheckBox);
-        SubCategory sub = (SubCategory) getChild(groupPosition, childPosition);
+        Item item = (Item) getChild(groupPosition, childPosition);
 
-        // Check the first item in the subcategory list for its state (simplified for this example)
-        // In a full version, you'd likely map child clicks to specific items inside the subcategory
-        tv.setText(sub.name);
+        tv.setText(item.isRecurring ? "🔄 " + item.name : item.name);
+        
+        cb.setOnCheckedChangeListener(null);
+        cb.setChecked(item.isChecked);
+        updateStrikeThrough(tv, item.isChecked);
 
-        // Example of applying the recurring/checked logic to the subcategory title visually
-        boolean isAnyRecurring = false;
-        for(Item i : sub.items) if(i.isRecurring) isAnyRecurring = true;
+        cb.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            item.isChecked = isChecked;
+            updateStrikeThrough(tv, isChecked);
+            
+            // Re-sort items: unchecked first, then recurring vs non-recurring
+            ArrayList<Item> items = subCategories.get(groupPosition).items;
+            Collections.sort(items, (a, b) -> {
+                if (a.isChecked != b.isChecked) return Boolean.compare(a.isChecked, b.isChecked);
+                return Boolean.compare(b.isRecurring, a.isRecurring);
+            });
+            
+            notifyDataSetChanged();
+            DataRepository.save(context);
+        });
 
-        tv.setText(isAnyRecurring ? "🔄 " + sub.name : sub.name);
+        // LONG PRESS to delete item
+        convertView.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(context)
+                    .setTitle("Delete Item?")
+                    .setMessage("Remove '" + item.name + "'?")
+                    .setPositiveButton("Delete", (d, w) -> {
+                        subCategories.get(groupPosition).items.remove(childPosition);
+                        notifyDataSetChanged();
+                        DataRepository.save(context);
+                    }).setNegativeButton("Cancel", null).show();
+            return true;
+        });
+
+        // Click to toggle
+        convertView.setOnClickListener(v -> cb.performClick());
 
         return convertView;
+    }
+
+    private void updateStrikeThrough(TextView tv, boolean isChecked) {
+        if (isChecked) {
+            tv.setPaintFlags(tv.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            tv.setAlpha(0.5f);
+        } else {
+            tv.setPaintFlags(tv.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
+            tv.setAlpha(1.0f);
+        }
     }
 
     @Override
