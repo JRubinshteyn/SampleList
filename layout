@@ -10,16 +10,37 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:queryHint="Search items..."
-        android:iconifiedByDefault="false" />
+        android:iconifiedByDefault="false"
+        android:inputType="textCapSentences" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+        <Button
+            android:id="@+id/addCatBtn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="+ Category"
+            android:textSize="12sp" />
+        <Button
+            android:id="@+id/addSubCatBtn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="+ Sub-Cat"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <EditText
         android:id="@+id/itemInput"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="New Item Name" />
-
-    <Spinner android:id="@+id/catSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <Spinner android:id="@+id/subCatSpinner" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        android:hint="New Item Name"
+        android:layout_marginTop="8dp"
+        android:inputType="textCapSentences" />
 
     <CheckBox
         android:id="@+id/recurringCheck"
@@ -33,10 +54,41 @@
         android:layout_height="wrap_content"
         android:text="Add to List" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="8dp">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Category: " />
+        <Spinner
+            android:id="@+id/catSpinner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:longClickable="true" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sub-Cat: " />
+        <Spinner android:id="@+id/subCatSpinner" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:layout_marginTop="8dp">
 
         <ExpandableListView
             android:id="@+id/expListView"
