@@ -2,10 +2,8 @@ package com.example.samplelist;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-
-import com.google.firebase.crashlytics.buildtools.reloc.com.google.common.reflect.TypeToken;
 import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
+// REMOVED: import com.google.gson.reflect.TypeToken; (This was causing the conflict)
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 
@@ -24,7 +22,8 @@ public class DataRepository {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String json = prefs.getString(DATA_KEY, null);
         if (json != null) {
-            Type type = new TypeToken<ArrayList<Category>>() {}.getType();
+            // FIX: Use the full path for Gson's TypeToken to avoid the Firebase conflict
+            Type type = new com.google.gson.reflect.TypeToken<ArrayList<Category>>() {}.getType();
             masterData = new Gson().fromJson(json, type);
         }
     }
